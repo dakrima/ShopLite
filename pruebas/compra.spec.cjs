@@ -3,6 +3,7 @@ const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
 const inicio = pathToFileURL(resolve(__dirname, '../public/index.html')).href;
 const observaciones = new WeakMap();
+const textoSimulacion = /simula(?:ci[oó]n|d[oa]|r|n)|demostraci[oó]n/i;
 
 test.beforeEach(async ({ page }) => {
   const incidencias = { errores: [], solicitudesHTTP: [] };
@@ -39,14 +40,17 @@ test('compra en una vista, reseña y seguimiento desde Administración', async (
   await agregarEquipo(page);
   await completarDireccion(page);
   await expect(page.locator('#resultado-pago')).toBeVisible();
+  await expect(page.locator('#contenido-checkout')).not.toContainText(textoSimulacion);
   await page.locator('#codigo-cupon').fill('SUR10');
   await page.locator('#aplicar-cupon').click();
   await expect(page.locator('#total-checkout')).toHaveText('$48.981');
   await page.locator('#resultado-pago').selectOption('aprobado');
   await page.locator('#confirmar-compra').click();
   await expect(page.locator('#resultado-pedidos')).toBeVisible();
+  await expect(page.locator('#contenido-checkout')).not.toContainText(textoSimulacion);
   await page.locator('#resultado-pedidos').click();
   await expect(page.locator('#contenido-pedidos .pedido .estado')).toHaveText('pagado');
+  await expect(page.locator('#contenido-pedidos')).not.toContainText(textoSimulacion);
   await page.locator('[aria-label="Cerrar pedidos"]').click();
 
   await page.locator('[data-producto="1"]').first().click();
@@ -66,9 +70,13 @@ test('compra en una vista, reseña y seguimiento desde Administración', async (
   await page.locator('[data-estado="enviado"]').click();
   await page.locator('[data-estado="entregado"]').click();
   await expect(page.locator('#vista-admin .pedido .estado')).toHaveText('entregado');
+  await page.locator('[data-tab="inventario"]').click();
+  await expect(page.locator('.tabla-inventario')).toBeVisible();
+  await expect(page.locator('#vista-admin')).not.toContainText(textoSimulacion);
   await page.locator('[data-tab="correos"]').click();
   await expect(page.locator('.correo')).toHaveCount(2);
-  await expect(page.locator('.correo .estado')).toHaveText(['Envío simulado', 'Envío simulado']);
+  await expect(page.locator('.correo .estado')).toHaveText(['Vista previa', 'Vista previa']);
+  await expect(page.locator('#vista-admin')).not.toContainText(textoSimulacion);
   expect(await page.evaluate(() => tienda.pedidos().pedidos.length)).toBe(1);
 });
 
@@ -140,6 +148,7 @@ test('catálogo y bolsa persistentes, cupones y entrega sin conexión', async ({
   await expect(page.locator('#total-checkout')).toHaveText('$51.980');
   await page.locator('#envio-checkout').selectOption('retiro');
   await expect(page.locator('#total-checkout')).toHaveText('$44.990');
+  await expect(page.locator('#nota-retiro')).toHaveText('Seleccionaste retiro en tienda, sin costo de envío.');
   await expect(page.locator('[name="direccion"]')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(await page.locator('#dialogo-checkout').evaluate(elemento => elemento.scrollWidth <= elemento.clientWidth)).toBe(true);
